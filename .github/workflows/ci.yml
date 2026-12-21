@@ -32,7 +32,9 @@ jobs:
             echo "::error::sparse warnings in this repo's sources"; exit 1
           fi
           n=$(grep -c "CHECK .*xgzp6899d" sparse.log || true)
-          echo "::notice::sparse checked $n source file(s), no findings in this repo's sources"
+          msg=$(tail -n 25 sparse.log | tr -d '\r' | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::notice title=sparse ($n files checked)::$msg"
+          test "$n" -ge 2
       - name: Build the Raspberry Pi overlay
         run: make dtbo
 
