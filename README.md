@@ -15,10 +15,11 @@ checked December 2026). The aim is to get this one accepted upstream.
 | Step | State |
 |---|---|
 | Driver and binding written from the datasheet | done |
-| Builds against kernel headers, `W=1` and sparse clean (CI) | pending first CI run |
-| `checkpatch.pl --strict` clean (CI) | pending first CI run |
-| Binding passes `dt-doc-validate`, example passes `dt-validate` (CI) | pending first CI run |
-| Driver loaded against the simulated sensor on the runner's kernel (CI) | pending first CI run |
+| Builds against kernel headers, `W=1` and sparse clean (CI) | passes on every push (GitHub runner, kernel 7.0, gcc 15, sparse built from source) |
+| `checkpatch.pl --strict` clean (CI) | passes, driver and test module |
+| Binding passes `dt-doc-validate`, example passes `dt-validate` (CI) | passes |
+| Driver loaded against the simulated sensor on the runner's kernel (CI) | 29 of 29 checks pass on kernel 7.0 |
+| Yocto recipe (scarthgap) | written, not yet built |
 | Tested on real hardware | not yet |
 | Pressure checked against a reference manometer | not yet |
 | Sent to linux-iio | not yet |
