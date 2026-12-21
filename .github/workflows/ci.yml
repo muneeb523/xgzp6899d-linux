@@ -11,10 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Install kernel headers, sparse and dtc
+      - name: Install kernel headers and dtc
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q "linux-headers-$(uname -r)" sparse device-tree-compiler
+          sudo apt-get install -y -q "linux-headers-$(uname -r)" device-tree-compiler
+      - name: Build sparse from source (distro sparse is too old for new kernels)
+        run: |
+          git clone -q --depth 1 https://git.kernel.org/pub/scm/devel/sparse/sparse.git "$RUNNER_TEMP/sparse"
+          make -s -C "$RUNNER_TEMP/sparse" -j"$(nproc)"
+          sudo make -s -C "$RUNNER_TEMP/sparse" PREFIX=/usr/local install
+          sparse --version
       - name: Build driver and test module (W=1)
         shell: bash
         run: |
