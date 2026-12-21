@@ -1,0 +1,14 @@
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+.*.cmd
+*.order
+*.symvers
+*.dtbo
+.tmp_versions/
+build/
+checkpatch.pl
+spelling.txt
+const_structs.checkpatch

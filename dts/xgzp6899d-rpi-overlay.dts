@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Raspberry Pi test overlay: XGZP6899D on I2C1 (header pins 3 = SDA, 5 = SCL),
+ * 3.3 V on pin 1, GND on pin 6. Set pmin/pmax to the range of YOUR part.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target = <&i2c1>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			pressure-sensor@58 {
+				compatible = "cfsensor,xgzp6899d";
+				reg = <0x58>;
+				cfsensor,pmin-pascal = <(-500)>;
+				cfsensor,pmax-pascal = <500>;
+			};
+		};
+	};
+};

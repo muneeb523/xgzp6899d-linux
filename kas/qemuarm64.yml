@@ -1,0 +1,24 @@
+# Build check: does the module build inside a Yocto (scarthgap) image?
+#   pip install kas && kas build kas/qemuarm64.yml
+header:
+  version: 14
+
+machine: qemuarm64
+distro: poky
+target: core-image-minimal
+
+repos:
+  xgzp6899d-linux:
+    layers:
+      meta-cfsensor:
+
+  poky:
+    url: https://git.yoctoproject.org/poky
+    branch: scarthgap
+    layers:
+      meta:
+      meta-poky:
+
+local_conf_header:
+  xgzp6899d: |
+    IMAGE_INSTALL:append = " xgzp6899d"

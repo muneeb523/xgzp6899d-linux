@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/iio/pressure/cfsensor,xgzp6899d.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: CFSensor XGZP6899D differential pressure sensor
+
+maintainers:
+  - Muneeb ur Rehman <171801893+muneeb523@users.noreply.github.com>
+
+description: |
+  Calibrated, temperature-compensated piezoresistive differential pressure
+  sensor with an I2C interface and an on-chip temperature sensor. The pressure
+  range is set at the factory and is part of the order code, for example
+  XGZP6899DC005HPDPN = -500 Pa to +500 Pa, XGZP6899DC100KPDG = 0 to 100 kPa.
+
+  Datasheet: https://www.cfsensor.com
+
+properties:
+  compatible:
+    const: cfsensor,xgzp6899d
+
+  reg:
+    maxItems: 1
+
+  vdd-supply: true
+
+  cfsensor,pmin-pascal:
+    description:
+      Lower end of the factory pressure range, in pascal (negative for
+      negative and bidirectional parts).
+
+  cfsensor,pmax-pascal:
+    description:
+      Upper end of the factory pressure range, in pascal.
+
+required:
+  - compatible
+  - reg
+  - vdd-supply
+  - cfsensor,pmin-pascal
+  - cfsensor,pmax-pascal
+
+additionalProperties: false
+
+examples:
+  - |
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        pressure-sensor@58 {
+            compatible = "cfsensor,xgzp6899d";
+            reg = <0x58>;
+            vdd-supply = <&vcc_3v3>;
+            cfsensor,pmin-pascal = <(-500)>;
+            cfsensor,pmax-pascal = <500>;
+        };
+    };
+...

@@ -1,0 +1,117 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    # W=1 and sparse, as the IIO maintainers expect. Fails on any warning in
+    # this repo's files; warnings from kernel headers are ignored.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install kernel headers, sparse and dtc
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q "linux-headers-$(uname -r)" sparse device-tree-compiler
+      - name: Build driver and test module (W=1)
+        shell: bash
+        run: |
+          set -o pipefail
+          { make W=1 && make sim W=1; } 2>&1 | tee build.log
+          if grep -E "xgzp6899d(-sim)?\.c:[0-9]+:[0-9]+: (warning|error)" build.log; then
+            echo "::error::compiler warnings in this repo's sources"; exit 1
+          fi
+      - name: Sparse (C=2)
+        shell: bash
+        run: |
+          { make C=2 && make sim C=2; } > sparse.log 2>&1 || true
+          cat sparse.log
+          if grep -E "xgzp6899d(-sim)?\.c:[0-9]+:[0-9]+: (warning|error)" sparse.log; then
+            echo "::error::sparse warnings in this repo's sources"; exit 1
+          fi
+          n=$(grep -c "CHECK .*xgzp6899d" sparse.log || true)
+          echo "::notice::sparse checked $n source file(s), no findings in this repo's sources"
+      - name: Build the Raspberry Pi overlay
+        run: make dtbo
+
+  sim-test:
+    # Builds and loads the real driver on the runner's own kernel against the
+    # simulated sensor. Skipped with a notice if the kernel has no IIO core.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build driver and test module for the running kernel
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q "linux-headers-$(uname -r)"
+          make && make sim
+      - name: Find the IIO core
+        id: iio
+        run: |
+          k=$(uname -r)
+          if ! modinfo industrialio > /dev/null 2>&1; then
+            if apt-cache show "linux-modules-extra-$k" > /dev/null 2>&1; then
+              sudo apt-get install -y -q "linux-modules-extra-$k" || true
+            fi
+          fi
+          if modinfo industrialio > /dev/null 2>&1; then
+            echo "::notice::IIO core found for kernel $k"
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No IIO core module for runner kernel $k, simulated-sensor test skipped"
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Driver against the simulated sensor
+        if: steps.iio.outputs.ok == '1'
+        shell: bash
+        run: |
+          set -o pipefail
+          sudo sh tests/run-sim-test.sh 2>&1 | tee sim.log
+      - name: Publish results
+        if: always() && steps.iio.outputs.ok == '1'
+        shell: bash
+        run: |
+          sudo dmesg | grep -iE "xgzp|iio" | tail -n 40 > dmesg.txt || true
+          for f in sim.log dmesg.txt; do
+            [ -s "$f" ] || continue
+            { echo "### $f"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            msg=$(tr -d '\r' < "$f" | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::notice title=$f::$msg"
+          done
+
+  checkpatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch checkpatch from mainline
+        run: |
+          base=https://raw.githubusercontent.com/torvalds/linux/master/scripts
+          for f in checkpatch.pl spelling.txt const_structs.checkpatch; do curl -sfLO "$base/$f"; done
+          chmod +x checkpatch.pl
+      - name: Run checkpatch --strict
+        run: ./checkpatch.pl --no-tree --strict --terse -f xgzp6899d.c tests/xgzp6899d-sim.c
+
+  dt-binding:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install dt-schema and dtc
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q device-tree-compiler
+          pip install dtschema yamllint
+      - name: Validate the binding against the meta-schema
+        run: dt-doc-validate Documentation/devicetree/bindings/iio/pressure/cfsensor,xgzp6899d.yaml
+      - name: Validate the binding's example against the binding
+        run: |
+          b=Documentation/devicetree/bindings/iio/pressure/cfsensor,xgzp6899d.yaml
+          dt-extract-example "$b" > example.dts
+          dtc -I dts -O dtb -o example.dtb example.dts
+          dt-mk-schema -j "$b" > processed.json
+          out=$(dt-validate -s processed.json example.dtb 2>&1) || true
+          echo "$out"
+          test -z "$out"
